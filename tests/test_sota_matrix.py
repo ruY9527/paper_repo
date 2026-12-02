@@ -12,6 +12,7 @@ def test_sota_matrix_readable(tmp_path):
     """混合类型 metrics 渲染为可读卡片，无逐字符拆分/裸 JSON。"""
     cfg = load_example_config()
     cfg.project.workspace_dir = str(tmp_path / "ws")
+    cfg.project.paper_repo_dir = str(tmp_path / "paper_repo")
     repo = PaperRepository(cfg.db_path)
     repo.upsert_paper(PaperRecord(
         paper_uid="arxiv_s1", title="SOTA Paper", normalized_title="sota paper",
@@ -26,15 +27,20 @@ def test_sota_matrix_readable(tmp_path):
         "sota_summary": "acc 90.1%，比 baseline +3.2pp",
         "innovation_tags": ["tag1", "tag2"],
     })
+    note = cfg.paper_repo_path / "docs/papers/2026/CVPR/arxiv_s1.md"
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text("# SOTA Paper\n", encoding="utf-8")
     out = build_sota_matrix(cfg, repo)
     assert "跨论文能力对照" in out
-    assert "怎么读这一页" in out
+    assert "卡片视图" in out and "紧凑对照表" in out
     assert "研究任务" in out and "核心结论" in out
-    assert "**encoder**: ViT-L" in out  # dict 结构化而非裸 JSON
-    assert "ImageNet · COCO" in out     # list 正确 join
+    assert "Encoder：ViT-L" in out  # 字典以安全的可读文本呈现，不再混入 Markdown。
+    assert "ImageNet" in out and "COCO" in out
+    assert "**encoder**" not in out
     assert "b, r, o, w" not in out      # 无逐字符拆分
-    # 链接带 ../ 前缀（从 matrix/ 出发）
-    assert "../papers/2026/CVPR/arxiv_s1.md" in out
+    # 原生 HTML 从构建后的 matrix/sota-2026/ 目录解析链接。
+    assert '../../papers/2026/CVPR/arxiv_s1/' in out
+    assert 'arxiv_s1.md' not in out
 
 
 def test_sota_empty(tmp_path):

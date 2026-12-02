@@ -14,6 +14,12 @@ def test_site_publish_status(tmp_path):
     repo_dir = tmp_path / "repo"
     (repo_dir / "docs" / "sites").mkdir(parents=True)
     cfg.project.paper_repo_dir = str(repo_dir)
+    # 初始化 git 避免 dirty/unpushed 干扰
+    import subprocess
+    subprocess.run(["git", "init"], cwd=str(repo_dir), capture_output=True)
+    subprocess.run(["git", "config", "user.email", "test@test.com"], cwd=str(repo_dir), capture_output=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=str(repo_dir), capture_output=True)
+    subprocess.run(["git", "commit", "--allow-empty", "-m", "init"], cwd=str(repo_dir), capture_output=True)
     c = TestClient(create_app(cfg, PaperRepository(cfg.db_path)))
     d = c.get("/api/sites/publish-status").json()
     assert d["public_count"] == 0

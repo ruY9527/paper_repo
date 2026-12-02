@@ -12,9 +12,47 @@ import pytest
 from paperflow.config import PROJECT_ROOT
 
 
+def pytest_sessionstart(session):
+    """Import the ASGI default app against a temporary DB, never the real ledger.
+
+    Several test modules import create_app during collection; others import it
+    inside a guarded test. Bootstrap once before both paths so imports have the
+    same isolated behavior and cannot mutate the user's runtime state.
+    """
+    import importlib
+    import sys
+    from unittest.mock import patch
+    import paperflow.config as config_module
+
+    root = session.config._tmp_path_factory.mktemp("web_bootstrap")
+    cfg = config_module.load_example_config()
+    cfg.project.workspace_dir = str(root / "workspace")
+    cfg.project.paper_repo_dir = str(root / "paper_repo")
+    original = config_module.load_config
+
+    def isolated_config(path=None):
+        return cfg if path is None else original(path)
+
+    with patch.object(config_module, "load_config", isolated_config):
+        importlib.import_module("paperflow.web.app")
+    # Modules importing the function during bootstrap must retain the real
+    # loader afterward; only the default app's already-created DB is isolated.
+    for name, module in list(sys.modules.items()):
+        if name.startswith("paperflow.") and getattr(module, "load_config", None) is isolated_config:
+            module.load_config = original
+
+
+@pytest.fixture(autouse=True)
+def isolated_http_environment(monkeypatch: pytest.MonkeyPatch):
+    """Offline mocks must not instantiate an optional SOCKS transport from host settings."""
+    for name in ("ALL_PROXY", "all_proxy", "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture(autouse=True)
 def block_real_runtime_writes(monkeypatch: pytest.MonkeyPatch):
-    protected_file = (PROJECT_ROOT / "config.yaml").resolve()
+    protected_files = {(PROJECT_ROOT / "config.yaml").resolve(),
+                       (PROJECT_ROOT / "config/config.yaml").resolve()}
     protected_dirs = tuple(
         path.resolve() for path in (PROJECT_ROOT / "workspace", PROJECT_ROOT / "paper_repo")
     )
@@ -23,7 +61,7 @@ def block_real_runtime_writes(monkeypatch: pytest.MonkeyPatch):
         if not isinstance(path, (str, Path)):
             return False
         candidate = Path(path).resolve()
-        return candidate == protected_file or any(
+        return candidate in protected_files or any(
             candidate == directory or directory in candidate.parents
             for directory in protected_dirs
         )

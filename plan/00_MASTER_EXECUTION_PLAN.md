@@ -1,7 +1,7 @@
 # PaperFlow 2026 — 顶级期刊与会议论文自动化采集、分析与博客发布系统执行计划
 
 > **文档定位**：本目录（`paper_analysis/plan/`）是面向 **DeepSeek Harness** 与开发者的**完整、可执行工程实施蓝图**。
-> 请严格按照本主计划的阶段顺序（Phase 1 → Phase 15）逐模块实现代码、编写单元测试并通过验收标准。
+> 请严格按照本主计划的阶段顺序（Phase 1 → Phase 18）逐模块实现代码、编写单元测试并通过验收标准。
 
 ---
 
@@ -34,6 +34,9 @@
 | [10_PAYWALL_FILTER_AND_MANUAL_PDF_HUB.md](./10_PAYWALL_FILTER_AND_MANUAL_PDF_HUB.md) | 受限出版商（IEEE/Springer 等）过滤名单、受限论文独立账本与手动补传闭环 | Phase 13 |
 | [11_SITE_BOOKMARKS_AND_NAV_HUB.md](./11_SITE_BOOKMARKS_AND_NAV_HUB.md) | 个人科研与工具网站收录中心（自动抓元信息、书签导入、死链巡检、博客卡片导航页） | Phase 14 |
 | [12_PIPELINE_CLOSURE_AND_BUGFIX.md](./12_PIPELINE_CLOSURE_AND_BUGFIX.md) | 全链路闭环收口与 10 处核心断链修复（跨天发布、单篇入队、Paywall 闭环、图链与清理修复） | Phase 15 |
+| [13_BLOG_UI_UX_REDESIGN.md](./13_BLOG_UI_UX_REDESIGN.md) | 在线静态博客（`paper_repo`）视觉与布局全面重构（现代设计系统、双列卡片流、详情页头卡） | Phase 16 |
+| [14_HOMEPAGE_3D_TAG_SPHERE.md](./14_HOMEPAGE_3D_TAG_SPHERE.md) | 首页 3D 交互式标签球体（Fibonacci 球面旋转/拖拽/悬停定格）与极简分栏布局重构 | Phase 17 |
+| [15_KNOWLEDGE_MATRIX_REDESIGN.md](./15_KNOWLEDGE_MATRIX_REDESIGN.md) | 知识矩阵深度重构（指标清洗、领域筛选、卡片/表格双视图、并排对比弹窗、开源卡片库） | Phase 18 |
 
 ---
 
@@ -201,6 +204,18 @@ paper_analysis/                      # 【本地工作区：不推送到博客�
 - **Phase 15：全链路闭环收口与核心断链修复**
   - 按 `12_PIPELINE_CLOSURE_AND_BUGFIX.md` 逐项修复 10 处断链（跨天发布、插队/升S/重试自动入队、Paywall 抢救与补传闭环、三套发布逻辑统一、架构图路径归一化、清理器相对路径修复、重新打分豁免方向论文、KPI 口径与导航同步、脏测试数据清理与测试隔离）。
   - **验收标准**：`pytest tests/test_pipeline_closure.py` 与全量 `pytest -v` 100% 通过且零污染真实目录。
+
+- **Phase 16：在线静态博客（`paper_repo`）视觉与布局全面重构**
+  - 新增 `paper_repo/docs/stylesheets/extra.css` 现代设计系统与 `mkdocs.yml` 交互升级；重构首页为全宽 Hero + 4 列 KPI + 双列中文 TL;DR 论文卡片流（含筛选/分页）+ 杂项期刊折叠；详情页升级为 Paper Hero 头卡 + 低调页脚声明并修复 `math_fix.py` 误伤中文加粗 Bug；美化 SOTA 对照页与网站导航页并刷新历史文章。
+  - **验收标准**：`pytest tests/test_blog_ui_redesign.py`、`mkdocs build --strict` 零警告及全量 `pytest -v` 通过。
+
+- **Phase 17：首页 3D 交互式标签球体与极简分栏重构**
+  - 彻底移除首页裸露的 26 行 Venue 大表格，改为首屏双栏布局（左：极简杂志式页头+微数据胶囊+快捷入口+方向胶囊；右：零依赖原生 JS 斐波那契 3D 交互式标签球体，支持期刊/热门标签双模式切换、鼠标跟随、拖拽旋转、悬停定格与点击跳转/联动筛选），下方承接 Top 2 焦点卡与极简单列精读流，并修复 `aggregator.py` 的 `.md` 死链、HTML 转义与分页 JS Bug。
+  - **验收标准**：`pytest tests/test_homepage_sphere.py`、`mkdocs build --strict` 零警告及全量 `pytest -v` 通过。
+
+- **Phase 18：知识矩阵（跨论文能力对照 & 开源代码精选库）深度重构**
+  - 新增 `publisher/matrix_formatter.py` 彻底清洗嵌套 JSON/snake_case 乱码与 HTML 内裸 Markdown Bug；重构 `sota-2026.md`（领域自动归类筛选 + 卡片/紧凑表格双视图 + 2~4 篇并排对比弹窗 + 折叠展开完整指标）与 `open-source-2026.md`（现代开源项目卡片 + 区分 GitHub/项目主页 + 中文 TL;DR + 一键复制 `git clone`）；新增 `javascripts/matrix_ui.js`。
+  - **验收标准**：`pytest tests/test_knowledge_matrix.py`、`mkdocs build --strict` 零警告及全量 `pytest -v` 通过。
 
 ---
 

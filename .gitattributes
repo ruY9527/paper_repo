@@ -1,0 +1,6 @@
+# 强制跨平台换行符，防止 Windows 提交的 .sh 在 Linux 报 \r 错误
+* text=auto
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf

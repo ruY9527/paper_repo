@@ -9,14 +9,16 @@
 
 ```powershell
 cd E:\thesis-code\gemini_env\other_action_solution\paper_analysis
-pip install -e .                 # 首次安装
+pip install -e ".[docs]"        # 首次安装，包含博客预览依赖
 python -m paperflow init         # 初始化目录与数据库
-python -m paperflow ui --open    # 启动 Web 控制台并打开浏览器
+.\scripts\start_ui.ps1          # 关闭旧服务，启动控制台与博客，并打开两个页面
 ```
 
-浏览器访问 `http://127.0.0.1:8000`。
+控制台地址：`http://127.0.0.1:8000/`；博客预览：`http://127.0.0.1:8001/paper_repo/`。
 
-> **重要**：`paperflow ui` 不会热重载代码。如果更新过程序，请关闭旧窗口后重新运行 `python -m paperflow ui --open`，再按 `Ctrl+F5` 刷新。页面顶部若出现红色横幅提示"代码已更新"，就是在提醒你重启。
+脚本先检查依赖和两个端口，再关闭识别到的旧 PaperFlow / MkDocs 进程，启动最新代码。若端口被其他程序占用，会报错并保留已有服务。博客端口读取 `config/config.yaml` 的 `publish.preview_port`，地址前缀读取博客的 `mkdocs.yml`。运行期间请保留该终端；按 `Ctrl+C` 同时停止两项服务。加 `-NoBrowser` 可仅启动服务，不打开浏览器；双击 `scripts/start_ui.bat` 使用相同逻辑。
+
+> **重要**：控制台不会热重载 Python 代码。更新程序后重新运行 `.\scripts\start_ui.ps1`，脚本会先停旧实例再启动，然后按 `Ctrl+F5` 刷新。博客预览支持修改后自动刷新。单独执行 `python -m paperflow ui --open` 仍只启动控制台。
 
 ### 一条最省事的流程
 

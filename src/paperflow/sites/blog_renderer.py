@@ -1,4 +1,4 @@
-"""Phase 14：博客导航页自动渲染器。
+"""Phase 14：博客导航页自动渲染器（Phase 16 重构：Favicon + 优雅卡片）。
 
 安全红线：只渲染 is_public == 1 的网站；私密书签绝不写入任何博客文件。
 生成 paper_repo/docs/sites/index.md，并幂等更新 mkdocs.yml（attr_list/md_in_html/nav）。
@@ -10,6 +10,7 @@ import re
 from datetime import date
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import yaml
 
@@ -26,26 +27,48 @@ def _md_escape(text: str) -> str:
     return (text or "").replace("|", "\\|").replace("\r", " ").replace("\n", " ").strip()
 
 
+def _favicon_url(site_url: str) -> str:
+    """从网站 URL 生成 Favicon 请求地址（使用 Google Favicon 服务）。"""
+    try:
+        parsed = urlparse(site_url)
+        domain = parsed.netloc or parsed.path
+        return f"https://www.google.com/s2/favicons?domain={domain}&sz=32"
+    except Exception:
+        return ""
+
+
 def _card(site: dict[str, Any], category: dict[str, Any]) -> list[str]:
     tags = __import__("json").loads(site.get("tags_json") or "[]")
     title = _md_escape(site["title"])
     domain = _md_escape(site["domain"])
     desc = _md_escape(site.get("description") or "")
     note = _md_escape(site.get("personal_note") or "")
-    tag_str = " · ".join(f"`{_md_escape(t)}`" for t in tags)
+    favicon = _favicon_url(site["normalized_url"])
+
+    tag_parts = []
+    for t in tags[:5]:
+        tag_parts.append(f'<span class="pf-tag">{_md_escape(t)}</span>')
+    tag_html = "".join(tag_parts)
+
     lines = [
-        f"-   **[{title}]({site['normalized_url']}){{ target=\"_blank\" }}**",
-        "",
-        "    ---",
-        "",
-        f"    {desc or domain}",
+        f'<article class="pf-site-card">',
+        f'  <div class="pf-site-header">',
+        f'    <a href="{site["normalized_url"]}" target="_blank" rel="noopener" class="pf-site-link">',
+        f'      <img class="pf-favicon" src="{favicon}" alt="" onerror="this.style.display=\'none\'">',
+        f'      <span class="pf-site-title">{title}</span>',
+        f'    </a>',
+        f'    <span class="pf-site-domain">{domain}</span>',
+        f'  </div>',
+        f'  <p class="pf-site-desc">{desc or domain}</p>',
     ]
     if note:
-        lines += ["", f"    > 💡 个人心得：{note}"]
-    meta = f"    `{_md_escape(category['name'])}`"
-    if tag_str:
-        meta += f" · {tag_str}"
-    lines += ["", meta]
+        lines.append(f'  <blockquote class="pf-site-note">💡 {note}</blockquote>')
+
+    meta_parts = [f'<span class="pf-site-category">{_md_escape(category["name"])}</span>']
+    if tag_html:
+        meta_parts.append(f'<span class="pf-site-tags">{tag_html}</span>')
+    lines.append(f'  <div class="pf-site-meta">{"".join(meta_parts)}</div>')
+    lines.append(f'</article>')
     return lines
 
 
@@ -64,7 +87,7 @@ def render_sites_index(config: AppConfig, repo: PaperRepository) -> str:
     lines = [
         "# 🌐 科研与工具网站导航",
         "",
-        f"!!! info \"导航总览\"",
+        "!!! info \"导航总览\"",
         f"    - 公开收录：**{len(all_sites)}** 个网站",
         f"    - 覆盖分类：**{len({s['category_id'] for s in all_sites})}** 个",
         f"    - 最后同步：{today_date().isoformat()}",
@@ -72,35 +95,20 @@ def render_sites_index(config: AppConfig, repo: PaperRepository) -> str:
     ]
 
     if pinned:
-        lines += ["## ⭐ 精选置顶", "", '<div class="grid cards" markdown>', ""]
+        lines += ["## ⭐ 精选置顶", "", '<div class="pf-site-grid">', ""]
         for s in pinned:
             lines += _card(s, cats.get(s["category_id"], {"name": "精选"}))
-            lines.append("")
         lines += ["</div>", ""]
 
     for cat in repo.get_site_categories():
         sites = by_cat.get(cat["id"], [])
         if not sites:
             continue
-        lines += [f"## {cat['icon']} {cat['name']}", ""]
-        if config.sites.blog_layout == "table":
-            lines += ["| 网站 | 简介 | 个人心得 | 标签 |", "| :--- | :--- | :--- | :--- |"]
-            for s in sites:
-                tags = __import__("json").loads(s.get("tags_json") or "[]")
-                title = _md_escape(s["title"])
-                desc = _md_escape(s.get("description") or "")
-                note = _md_escape(s.get("personal_note") or "")
-                tag_str = " · ".join(f"`{_md_escape(t)}`" for t in tags)
-                lines.append(
-                    f"| [{title}]({s['normalized_url']}) | {desc} | {note} | {tag_str} |"
-                )
-            lines.append("")
-        else:
-            lines += ['<div class="grid cards" markdown>', ""]
-            for s in sites:
-                lines += _card(s, cat)
-                lines.append("")
-            lines += ["</div>", ""]
+        lines += [f"## {cat['icon']} {cat['name']}", "", '<div class="pf-site-grid">', ""]
+        for s in sites:
+            lines += _card(s, cat)
+        lines += ["</div>", ""]
+
     return "\n".join(lines) + "\n"
 
 

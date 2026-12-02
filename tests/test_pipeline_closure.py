@@ -83,7 +83,7 @@ def test_single_paper_add_tier_and_retry_close_the_loop(tmp_path, monkeypatch):
     monkeypatch.setattr(SinglePaperAdder, "add", lambda self, url, venue=None: raw)
 
     added = client.post("/api/papers/add", json={"url": "https://arxiv.org/abs/2603.99999"})
-    assert added.status_code == 200
+    assert added.status_code == 200, added.text
     uid = added.json()["paper_uid"]
     assert added.json()["status"] == PaperStatus.QUEUED.value
     assert (cfg.workspace_path / "queue" / today_date().isoformat() / uid / "prompt.md").exists()
@@ -427,7 +427,7 @@ def test_aggregator_uses_runtime_year_and_mounts_nav_idempotently(tmp_path):
     rebuild_all(cfg, repo)
     first = mkdocs.read_text(encoding="utf-8")
     assert f"sota-{year}.md" in {p.name for p in (cfg.paper_repo_path / "docs" / "matrix").iterdir()}
-    assert "研究方向:" in first and "topics/video-understanding/" in first
+    assert "研究方向:" in first and "topics/video-understanding.md" in first
     assert "趋势周报:" in first and f"weekly/{year}/" in first
     assert "!!python/name:material.extensions.emoji.twemoji" in first
     rebuild_all(cfg, repo)
@@ -456,12 +456,14 @@ def test_reload_config_refreshes_app_manager_and_mkdocs_service(tmp_path):
     assert app.state.mkdocs_service.preview_port == 9999
 
 
-def test_daily_script_exposes_auto_analyze_and_real_database_stats():
-    script_bytes = Path("scripts/run_daily_fetch.ps1").read_bytes()
+def test_daily_script_exposes_auto_analyze_and_real_database_stats(tmp_path):
+    script_path = tmp_path / "run_daily_fetch.ps1"
+    script_path.write_bytes(Path("scripts/run_daily_fetch.ps1").read_bytes())
+    script_bytes = script_path.read_bytes()
     assert script_bytes.startswith(b"\xef\xbb\xbf")  # Windows PowerShell 5.1 需 BOM 识别 UTF-8。
     script = script_bytes.decode("utf-8-sig")
     assert "[switch]$AutoAnalyze" in script
-    assert "python -m paperflow analyze" in script
+    assert "& $pythonCmd -m paperflow analyze" in script
     assert "PaperRepository(cfg.db_path)" in script
     assert '"new_today"' in script and '"pending"' in script
     assert "今日拉取与队列导出已完成" not in script

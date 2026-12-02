@@ -77,9 +77,11 @@ pip install mkdocs-material pymdown-extensions pytest pytest-mock respx python-m
 pip install -e .
 python -m paperflow init
 
-# 2) 打开本地 Web 控制台（自动开浏览器）
-python -m paperflow ui --open
-# 浏览器访问 http://127.0.0.1:8000
+# 2) 一键重启本地控制台与博客预览（自动打开两个页面）
+.\scripts\start_ui.ps1
+# 控制台 http://127.0.0.1:8000/；博客 http://127.0.0.1:8001/paper_repo/
+# 运行前先关闭旧 PaperFlow / MkDocs 服务；Ctrl+C 同时停止两项服务。
+# 博客端口读取 publish.preview_port；-NoBrowser 可禁止自动打开浏览器。
 
 # 3) 建议顺序（Web 控制台里点，或命令行）：
 python -m paperflow fetch                    # 拉取 9 大顶会顶刊最新论文（自动补录）
@@ -294,7 +296,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install_task.ps1
 # -StartWhenAvailable：关机错过后开机补跑
 
 # 其它脚本
-.\scripts\start_ui.ps1        # 一键启动 Web 控制台
+.\scripts\start_ui.ps1        # 先关闭旧服务，再启动控制台与博客预览
 .\scripts\enable_pages.ps1    # 诊断/开启 GitHub Pages（404 排查）
 ```
 

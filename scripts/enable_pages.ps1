@@ -1,4 +1,4 @@
-# Enable GitHub Pages (Source = gh-pages branch / root)
+﻿# Enable GitHub Pages (Source = gh-pages branch / root)
 # Usage:
 #   1) Set GH_TOKEN (fine-grained token with Contents:write + Pages:write, or classic repo scope)
 #      $env:GH_TOKEN = "ghp_xxx"

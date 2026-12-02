@@ -120,6 +120,20 @@ def read_blog_article(config: AppConfig, rel_path: str) -> str | None:
     return target.read_text(encoding="utf-8", errors="replace")
 
 
+def _build_paper_meta_from_record(record, fm: dict) -> dict:
+    """从 DB 记录和 frontmatter 构建 paper_meta 字典供 prepend_article_header 使用。"""
+    return {
+        "venue": fm.get("venue") or record.venue,
+        "year": fm.get("year") or str(record.pub_year) if record.pub_year else "—",
+        "tier": record.tier,
+        "title": fm.get("title") or record.title,
+        "tldr": fm.get("tldr", ""),
+        "paper_url": record.paper_url or "",
+        "code_url": record.code_url or "",
+        "paper_uid": record.paper_uid,
+    }
+
+
 def publish_one(
     config: AppConfig,
     repo: PaperRepository,
@@ -162,17 +176,92 @@ def publish_one(
         return {"ok": True, "paper_uid": paper_uid, "blog_path": str(dest),
                 "repo_rel": rel_str, "dry_run": True}
     dest.parent.mkdir(parents=True, exist_ok=True)
-    from .ai_notice import append_ai_notice
-    from .back_link import append_back_link
+
+    # 读取源内容并处理图片路径
+    raw_content = normalize_blog_image_paths(md.read_text(encoding="utf-8"), paper_uid)
+
+    # 修复裸公式
     from ..pipeline.math_fix import fix_bare_math
-    content = normalize_blog_image_paths(md.read_text(encoding="utf-8"), paper_uid)
-    dest.write_text(append_back_link(append_ai_notice(fix_bare_math(content))), encoding="utf-8")
+    content = fix_bare_math(raw_content)
+
+    # 读取 frontmatter 获取 tldr 等字段
+    fm = _frontmatter(content)
+    paper_meta = _build_paper_meta_from_record(record, fm)
+
+    # 注入新版文章头卡 + AI 页脚
+    from .back_link import prepend_article_header
+    from .ai_notice import append_ai_notice
+    content = prepend_article_header(content, paper_meta)
+    content = append_ai_notice(content)
+
+    dest.write_text(content, encoding="utf-8")
+
+    # 复制资源文件
     src_assets = staging_root / "assets" / paper_uid
     if src_assets.exists():
         dst_assets = config.paper_repo_path / "docs" / "assets" / paper_uid
         if dst_assets.exists():
             shutil.rmtree(dst_assets)
         shutil.copytree(src_assets, dst_assets)
+
     repo.update_status(paper_uid, PaperStatus.PUBLISHED, md_blog_path=rel_str)
     return {"ok": True, "paper_uid": paper_uid, "blog_path": str(dest),
             "repo_rel": rel_str}
+
+
+def refresh_published_articles_ui(config: AppConfig, repo: PaperRepository) -> dict[str, Any]:
+    """刷新已发布文章的 UI 样式：移除旧版悬浮按钮/蓝色 AI 声明，注入新版头卡/灰条页脚，重跑 math_fix。
+
+    遍历 paper_repo/docs/papers/**/*.md，就地重写。
+    可在 `paperflow publish` / `rebuild_all` 或新命令 `paperflow refresh-blog-ui` 中调用。
+    """
+    from .back_link import prepend_article_header
+    from .ai_notice import append_ai_notice
+    from ..pipeline.math_fix import fix_bare_math
+
+    docs = config.paper_repo_path / "docs" / "papers"
+    if not docs.exists():
+        return {"ok": True, "refreshed": 0, "message": "无博客文章目录"}
+
+    refreshed = 0
+    errors = []
+
+    for md_file in sorted(docs.rglob("*.md")):
+        try:
+            content = md_file.read_text(encoding="utf-8", errors="replace")
+            fm = _frontmatter(content)
+
+            # 从 DB 记录获取完整元数据
+            uid = md_file.stem
+            record = repo.get_paper(uid)
+            if record:
+                paper_meta = _build_paper_meta_from_record(record, fm)
+            else:
+                # 兜底：仅用 frontmatter
+                paper_meta = {
+                    "venue": fm.get("venue", "—"),
+                    "year": fm.get("year", "—"),
+                    "tier": fm.get("tier", "A"),
+                    "title": fm.get("title", uid),
+                    "tldr": fm.get("tldr", ""),
+                    "paper_url": fm.get("paper_url", ""),
+                    "code_url": fm.get("code_url", ""),
+                    "paper_uid": uid,
+                }
+
+            # 处理流程：math_fix -> 头卡 -> 页脚
+            content = fix_bare_math(content)
+            content = prepend_article_header(content, paper_meta)
+            content = append_ai_notice(content)
+
+            md_file.write_text(content, encoding="utf-8")
+            refreshed += 1
+        except Exception as exc:
+            errors.append({"file": str(md_file), "error": str(exc)})
+
+    return {
+        "ok": True,
+        "refreshed": refreshed,
+        "errors": errors,
+        "message": f"已刷新 {refreshed} 篇文章" + (f"，{len(errors)} 个错误" if errors else "")
+    }

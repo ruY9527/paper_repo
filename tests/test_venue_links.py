@@ -52,4 +52,5 @@ def test_weekly_and_opensource_titles_linked(tmp_path):
     weekly = build_weeklies(cfg, repo)
     assert any("](https://arxiv.org/abs/2601.1)" in v for v in weekly.values())
     opensource = build_open_source(cfg, repo)
-    assert "](https://arxiv.org/abs/2601.1)" in opensource
+    assert 'href="https://arxiv.org/abs/2601.1"' in opensource
+    assert "](https://arxiv.org/abs/2601.1)" not in opensource
